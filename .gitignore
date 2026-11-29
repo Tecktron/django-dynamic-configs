@@ -13,3 +13,4 @@ htmlcov/
 docs/_build/
 docs/design/plans/
 .idea/
+.superpowers/
