@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1]
+
+### Fixed
+
+- The django-simple-history integration's migrations match its model whatever `SIMPLE_HISTORY_DATE_INDEX` and
+  `SIMPLE_HISTORY_HISTORY_CHANGE_REASON_USE_TEXT_FIELD` are set to, so `makemigrations` finds nothing to write. The
+  config history keeps its index on `history_date`, and its change reason is now a text field of any length: a new
+  migration, `dynamic_configs_simple_history.0002`, changes the column, so run `migrate` after upgrading. A project that
+  gave the app its own migrations package with `MIGRATION_MODULES`, as the 1.0.0 docs suggested, can run
+  `makemigrations dynamic_configs_simple_history` to write what its copy needs.
+
 ## [1.0.0] - 2026-11-18
 
 ### Added
