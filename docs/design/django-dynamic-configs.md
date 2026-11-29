@@ -780,10 +780,14 @@ Opt-in: install `django-dynamic-configs[simple-history]` and add `"dynamic_confi
   whose type differs from the config's, or isn't registered (the only test for a deleted config), isn't restored, since
   a config's type never changes: the History page shows an error message and nothing is saved. A version that doesn't
   exist is left to simple_history's 404.
-- The shipped migration assumes simple_history's defaults for the settings that shape the historical model.
-  `SIMPLE_HISTORY_HISTORY_ID_USE_UUID` isn't supported (every save would fail on the integer `history_id`);
-  `SIMPLE_HISTORY_DATE_INDEX` (`False` or `"Composite"`) and `SIMPLE_HISTORY_HISTORY_CHANGE_REASON_USE_TEXT_FIELD`
-  leave a pending migration in the sub-app; the docs point such projects to `MIGRATION_MODULES`.
+- The historical model doesn't depend on `SIMPLE_HISTORY_DATE_INDEX` or
+  `SIMPLE_HISTORY_HISTORY_CHANGE_REASON_USE_TEXT_FIELD`, so the shipped migrations match it in every project.
+  `simple_history.register` is given `ConfigHistoricalRecords` as its `records_class`, whose `_date_indexing = True`
+  replaces simple_history's property of that name and keeps the single index on `history_date`, and a
+  `history_change_reason_field` that is always a `TextField(null=True)` (migration `0002`). The tests run
+  `makemigrations --check` under each of those settings, so a simple_history release that renames `_date_indexing`
+  fails them. `SIMPLE_HISTORY_HISTORY_ID_USE_UUID` isn't supported (every save would fail on the integer
+  `history_id`).
 - Checks `dynamic_configs.E101`: the sub-app is installed but `simple_history` isn't in `INSTALLED_APPS`; and
   `dynamic_configs.E102`: `SIMPLE_HISTORY_HISTORY_ID_USE_UUID` is set.
 

@@ -41,17 +41,16 @@ python manage.py migrate
 ```
 
 The integration is its own app, labelled `dynamic_configs_simple_history`. It registers `Config` with simple_history
-in that app, and ships the migration that creates the historical model, `HistoricalConfig`.
+in that app, and ships the migrations for the historical model, `HistoricalConfig`.
 
-The shipped migration assumes simple_history's defaults for the settings that shape the historical model:
+Of simple_history's settings that shape historical models, two don't apply to the config history, and one isn't
+supported:
 
-- `SIMPLE_HISTORY_HISTORY_ID_USE_UUID` (a UUID `history_id`) isn't supported. The migration creates integer ids, so
+- `SIMPLE_HISTORY_DATE_INDEX` and `SIMPLE_HISTORY_HISTORY_CHANGE_REASON_USE_TEXT_FIELD` don't change it: whatever
+  they're set to, `history_date` has an index of its own, and `history_change_reason` is a text field, so a change
+  reason of any length is kept. Set them as your other models need; the shipped migrations still match.
+- `SIMPLE_HISTORY_HISTORY_ID_USE_UUID` (a UUID `history_id`) isn't supported. The migrations create integer ids, so
   every config save would fail. The system check `dynamic_configs.E102` reports it.
-- `SIMPLE_HISTORY_DATE_INDEX` set to `False` or `"Composite"` changes the index on `history_date`, and
-  `SIMPLE_HISTORY_HISTORY_CHANGE_REASON_USE_TEXT_FIELD` makes `history_change_reason` a text field. Either leaves a
-  pending migration in `dynamic_configs_simple_history`, which `makemigrations` would write into this package. Leave
-  them at their defaults, or give the app a migrations package of your own with `MIGRATION_MODULES`: copy the shipped
-  `0001_initial.py` into it and run `makemigrations`. You then follow this package's later migrations yourself.
 
 ## What's recorded
 
