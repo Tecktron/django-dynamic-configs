@@ -242,9 +242,8 @@ venv/bin/python scripts/update_currencies.py
 1. Bump `version` in `pyproject.toml` to the new version, `X.Y.Z`.
 2. In `CHANGELOG.md`, put the new version's entries under `## [X.Y.Z] - YYYY-MM-DD` (today's date), or set the date
    if that heading is already there. The changelog has no `## [Unreleased]` heading.
-3. Get both onto `main`. Its ruleset takes changes only through a pull request approved by a code owner, and its branch
-   protection requires signed commits; repository admins can bypass both. Then tag the commit on `main` and push the
-   tag:
+3. Get both onto `main`. Its ruleset takes changes only through a pull request approved by a code owner, and requires
+   signed commits; repository admins can bypass both. Then tag the commit on `main` and push the tag:
 
    ```
    git tag vX.Y.Z
