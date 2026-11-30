@@ -58,7 +58,8 @@ Every change is recorded, whether it's made in the admin or through the API: `ge
 `update`, and `delete`. With `HistoryRequestMiddleware` installed, a change made during a request records the user.
 
 Like the cache, the history is kept through Django's model signals, so `QuerySet.update()`, `bulk_create()` and
-`bulk_update()` aren't recorded.
+`bulk_update()` aren't recorded. Neither is `loaddata`: simple_history skips the raw saves that loading fixtures makes,
+though the cache is still refreshed.
 
 ## The admin
 
