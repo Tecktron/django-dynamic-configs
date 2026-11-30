@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   migration, `dynamic_configs_simple_history.0002`, changes the column, so run `migrate` after upgrading. A project that
   gave the app its own migrations package with `MIGRATION_MODULES`, as the 1.0.0 docs suggested, can run
   `makemigrations dynamic_configs_simple_history` to write what its copy needs.
+- A past version's page in the config admin offers Revert, and Change History with `SIMPLE_HISTORY_EDIT`, only to a
+  user who may restore it; anyone else sees the version read-only, instead of a button that is refused.
 
 ## [1.0.0] - 2026-11-18
 
