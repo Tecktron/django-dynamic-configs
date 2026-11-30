@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "django-dynamic-configs"
-version = "1.0.0"
+version = "1.0.1"
 description = "Typed runtime settings for Django that admins can add and edit, read through a small cached API."
 readme = "README.md"
 license = "MIT"
