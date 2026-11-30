@@ -32,6 +32,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.text import Truncator
+from django.utils.translation import gettext
 
 from dynamic_configs.conf import get_settings
 from dynamic_configs.constants import ADMIN_SCRIPT, LIST_PREFIX, SET_PREFIX
@@ -445,45 +446,53 @@ class ConfigAdminMixin:
     ) -> HttpResponse:
         """Check a revert from django-simple-history's page of a past version, then leave the page to it.
 
-        Only ``SimpleHistoryAdmin`` routes here; with a plain ``ModelAdmin``, Django never calls it. A GET only shows
-        the version, so it's simple-history's alone. A POST restores the version, so it's refused (403) when
-        ``SIMPLE_HISTORY_REVERT_DISABLED`` is set, when the admin's ``revert_disabled()`` returns True, or when the
-        user can't change the config, or can't add it when it has been deleted (reverting re-creates it). A version
-        whose type isn't the config's, or isn't registered, isn't restored: a config's type never changes.
-        """
-        if request.method == "POST":
-            refusal = self._refuse_revert(request, object_id, version_id)
-            if refusal is not None:
-                return refusal
-        return super().history_form_view(request, object_id, version_id, extra_context)  # type: ignore[misc]
-
-    def _refuse_revert(self, request: HttpRequest, object_id: str, version_id: str) -> HttpResponse | None:
-        """Return a redirect with a message when the version's type rules out the revert, or None to allow it.
-
-        Raise PermissionDenied when the user may not revert.
+        Only ``SimpleHistoryAdmin`` routes here; with a plain ``ModelAdmin``, Django never calls it. A POST restores the
+        version, so it's refused (403) when ``SIMPLE_HISTORY_REVERT_DISABLED`` is set, when the admin's
+        ``revert_disabled()`` returns True, or when the user can't change the config, or can't add it when it has been
+        deleted (reverting re-creates it). A version whose type isn't the config's, or isn't registered, isn't restored:
+        a config's type never changes. A GET shows the version, and offers neither Revert nor Change History when a
+        POST would be refused.
         """
         model = self.model  # type: ignore[attr-defined]
         history = getattr(model, model._meta.simple_history_manager_attribute)
-        # Found as simple-history finds it, so this checks the version it saves. A missing one is left to its 404.
+        # Found as simple-history finds it, so this checks the version it shows. A missing one is left to its 404.
         version = history.filter(**{model._meta.pk.attname: object_id, "history_id": version_id}).first()
-        if version is None:
-            return None
+        if version is not None:
+            # Read where the revert writes: it updates this row, or inserts it again when it's gone.
+            live = model._default_manager.db_manager(router.db_for_write(model)).filter(pk=version.instance.pk).first()
+            allowed = self._revert_allowed(request, version, live)
+            if request.method == "POST":
+                if not allowed:
+                    raise PermissionDenied
+                refusal = self._refuse_type(request, version, live)
+                if refusal is not None:
+                    return refusal
+            elif not allowed:
+                # simple-history applies extra_context after its own context, so this replaces its buttons and title.
+                extra_context = {
+                    **(extra_context or {}),
+                    "revert_disabled": True,
+                    "change_history": False,
+                    "title": gettext("View %s") % version.instance,
+                }
+        return super().history_form_view(request, object_id, version_id, extra_context)  # type: ignore[misc]
+
+    def _revert_allowed(self, request: HttpRequest, version: Any, live: Config | None) -> bool:
+        """Whether reverting is on and the user may change ``live``, or add it when it's gone."""
         # Calls the admin's revert_disabled() (simple-history 3.8 and later have it) as simple-history calls it, with
         # the version's instance.
         revert_disabled = getattr(self, "revert_disabled", None)
         if getattr(settings, "SIMPLE_HISTORY_REVERT_DISABLED", False) or (
             revert_disabled is not None and revert_disabled(request, version.instance)
         ):
-            raise PermissionDenied
-        name = version.instance.pk
-        # Read where the revert writes: it updates this row, or inserts it again when it's gone.
-        live = model._default_manager.db_manager(router.db_for_write(model)).filter(pk=name).first()
+            return False
         if live is not None:
-            allowed = self.has_change_permission(request, live)  # type: ignore[attr-defined]
-        else:
-            allowed = self.has_add_permission(request)  # type: ignore[attr-defined]
-        if not allowed:
-            raise PermissionDenied
+            return self.has_change_permission(request, live)  # type: ignore[attr-defined]
+        return self.has_add_permission(request)  # type: ignore[attr-defined]
+
+    def _refuse_type(self, request: HttpRequest, version: Any, live: Config | None) -> HttpResponse | None:
+        """Return a redirect with a message when the version's type rules out the revert, or None to allow it."""
+        name = version.instance.pk
         if live is not None and version.type != live.type:
             message = (
                 f"This version's type {version.type!r} isn't the config's type {live.type!r}, and a config's type "
@@ -497,7 +506,7 @@ class ConfigAdminMixin:
         else:
             return None
         self.message_user(request, message, messages.ERROR)  # type: ignore[attr-defined]
-        opts = model._meta
+        opts = self.model._meta  # type: ignore[attr-defined]
         site = self.admin_site.name  # type: ignore[attr-defined]
         return HttpResponseRedirect(reverse(f"{site}:{opts.app_label}_{opts.model_name}_history", args=[quote(name)]))
 

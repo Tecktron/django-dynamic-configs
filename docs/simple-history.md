@@ -71,6 +71,10 @@ editor for a list, say), and saving it restores it.
 A config's type never changes: a version whose type isn't the config's type (changed in the database since), or
 isn't registered, isn't restored, and the History page says why.
 
+A version's page offers **Revert** (and **Change History**, with `SIMPLE_HISTORY_EDIT`) only to a user who may restore
+it: reverting isn't disabled (`SIMPLE_HISTORY_REVERT_DISABLED`, or the admin's `revert_disabled()`), and the user can
+change the config, or add it when it has been deleted. Anyone else sees the version read-only.
+
 If you register the admin yourself (`"REGISTER_ADMIN": False`, see
 [Customizing the admin](admin.md#customizing-the-admin)), use `ConfigHistoryAdmin`, or combine `ConfigAdminMixin`
 with `SimpleHistoryAdmin` and your skin's base class (the order is shown in
