@@ -41,17 +41,16 @@ python manage.py migrate
 ```
 
 The integration is its own app, labelled `dynamic_configs_simple_history`. It registers `Config` with simple_history
-in that app, and ships the migration that creates the historical model, `HistoricalConfig`.
+in that app, and ships the migrations for the historical model, `HistoricalConfig`.
 
-The shipped migration assumes simple_history's defaults for the settings that shape the historical model:
+Of simple_history's settings that shape historical models, two don't apply to the config history, and one isn't
+supported:
 
-- `SIMPLE_HISTORY_HISTORY_ID_USE_UUID` (a UUID `history_id`) isn't supported. The migration creates integer ids, so
+- `SIMPLE_HISTORY_DATE_INDEX` and `SIMPLE_HISTORY_HISTORY_CHANGE_REASON_USE_TEXT_FIELD` don't change it: whatever
+  they're set to, `history_date` has an index of its own, and `history_change_reason` is a text field, so a change
+  reason of any length is kept. Set them as your other models need; the shipped migrations still match.
+- `SIMPLE_HISTORY_HISTORY_ID_USE_UUID` (a UUID `history_id`) isn't supported. The migrations create integer ids, so
   every config save would fail. The system check `dynamic_configs.E102` reports it.
-- `SIMPLE_HISTORY_DATE_INDEX` set to `False` or `"Composite"` changes the index on `history_date`, and
-  `SIMPLE_HISTORY_HISTORY_CHANGE_REASON_USE_TEXT_FIELD` makes `history_change_reason` a text field. Either leaves a
-  pending migration in `dynamic_configs_simple_history`, which `makemigrations` would write into this package. Leave
-  them at their defaults, or give the app a migrations package of your own with `MIGRATION_MODULES`: copy the shipped
-  `0001_initial.py` into it and run `makemigrations`. You then follow this package's later migrations yourself.
 
 ## What's recorded
 
@@ -59,7 +58,8 @@ Every change is recorded, whether it's made in the admin or through the API: `ge
 `update`, and `delete`. With `HistoryRequestMiddleware` installed, a change made during a request records the user.
 
 Like the cache, the history is kept through Django's model signals, so `QuerySet.update()`, `bulk_create()` and
-`bulk_update()` aren't recorded.
+`bulk_update()` aren't recorded. Neither is `loaddata`: simple_history skips the raw saves that loading fixtures makes,
+though the cache is still refreshed.
 
 ## The admin
 
@@ -70,6 +70,10 @@ editor for a list, say), and saving it restores it.
 
 A config's type never changes: a version whose type isn't the config's type (changed in the database since), or
 isn't registered, isn't restored, and the History page says why.
+
+A version's page offers **Revert** (and **Change History**, with `SIMPLE_HISTORY_EDIT`) only to a user who may restore
+it: reverting isn't disabled (`SIMPLE_HISTORY_REVERT_DISABLED`, or the admin's `revert_disabled()`), and the user can
+change the config, or add it when it has been deleted. Anyone else sees the version read-only.
 
 If you register the admin yourself (`"REGISTER_ADMIN": False`, see
 [Customizing the admin](admin.md#customizing-the-admin)), use `ConfigHistoryAdmin`, or combine `ConfigAdminMixin`

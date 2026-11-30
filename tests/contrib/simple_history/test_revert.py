@@ -1,6 +1,7 @@
 import html
 
 import pytest
+import simple_history.admin
 from django.contrib.auth.models import Permission
 
 import dynamic_configs
@@ -41,6 +42,12 @@ def add_permissions(user, *codenames):
 
 def page_text(response):
     return html.unescape(response.content.decode())
+
+
+def offered(response):
+    """The saves a version's page offers: Revert (``_save``) and Change History (``_change_history``)."""
+    text = page_text(response)
+    return {name for name in ("_save", "_change_history") if f'name="{name}"' in text}
 
 
 def renamed():
@@ -172,3 +179,50 @@ def test_a_version_whose_type_isnt_registered_isnt_restored(admin_client, delete
     )
     rows = Config.objects.filter(name="THEME").values_list("type", "value")
     assert list(rows) == ([] if deleted else [("gone", "dark")])
+
+
+@pytest.mark.usefixtures("history_admin")
+def test_a_user_who_may_revert_is_offered_both_saves(admin_client, monkeypatch):
+    # SIMPLE_HISTORY_EDIT is read when simple_history's admin is imported, so it's set there.
+    monkeypatch.setattr(simple_history.admin, "SIMPLE_HISTORY_EDIT", True)
+    renamed()
+    assert offered(admin_client.get(version_url("SITE_NAME"))) == {"_save", "_change_history"}
+
+
+@pytest.mark.usefixtures("history_admin")
+def test_change_history_isnt_offered_when_revert_is_disabled(admin_client, settings, monkeypatch):
+    monkeypatch.setattr(simple_history.admin, "SIMPLE_HISTORY_EDIT", True)
+    settings.SIMPLE_HISTORY_REVERT_DISABLED = True
+    renamed()
+    url = version_url("SITE_NAME")
+    assert offered(admin_client.get(url)) == set()
+    response = admin_client.post(url, {**FORM, "value": "Example", "_change_history": "Change History"})
+    assert response.status_code == 403
+    assert Config.objects.get(name="SITE_NAME").value == "Renamed"
+
+
+@pytest.mark.usefixtures("history_admin")
+def test_revert_isnt_offered_without_change_permission_on_the_config(client, django_user_model, settings):
+    settings.SIMPLE_HISTORY_ENFORCE_HISTORY_MODEL_PERMISSIONS = True
+    renamed()
+    user = staff(client, django_user_model, "view_config")
+    user.user_permissions.add(
+        Permission.objects.get(
+            content_type__app_label="dynamic_configs_simple_history", codename="change_historicalconfig"
+        )
+    )
+    response = client.get(version_url("SITE_NAME"))
+    assert response.status_code == 200
+    assert offered(response) == set()
+    assert "View SITE_NAME" in page_text(response)
+
+
+@pytest.mark.usefixtures("history_admin")
+def test_revert_is_offered_for_a_deleted_config_only_with_add_permission(client, django_user_model):
+    renamed()
+    dynamic_configs.delete("SITE_NAME")
+    url = version_url("SITE_NAME")
+    user = staff(client, django_user_model, "change_config")
+    assert offered(client.get(url)) == set()
+    add_permissions(user, "add_config")
+    assert offered(client.get(url)) == {"_save"}

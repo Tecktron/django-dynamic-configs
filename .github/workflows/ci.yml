@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly too, so a new Django or django-simple-history release that breaks the package shows up between pushes.
+  schedule:
+    - cron: "37 5 * * 1"
 
 permissions:
   contents: read
